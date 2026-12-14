@@ -1,0 +1,29 @@
+import json
+import subprocess
+import sys
+import unittest
+from log_report import summarize
+
+
+class LogTests(unittest.TestCase):
+    def test_empty(self):
+        self.assertEqual(summarize([' ', ''])['error_percent'], 0)
+
+    def test_boundaries(self):
+        result = summarize(['info ERROR', 'errors', 'warn', '[warning]'])
+        self.assertEqual(result['levels'], {'INFO': 1, 'UNKNOWN': 1, 'WARNING': 2})
+
+    def test_structured(self):
+        data = summarize(['{"level":"info","message":"error"}', '{"severity":"Fatal"}', '{oops ERROR'])
+        self.assertEqual(data['error_percent'], 33.33)
+        self.assertEqual(data['levels']['UNKNOWN'], 1)
+
+    def test_stream(self):
+        self.assertEqual(summarize('CRITICAL' for _ in range(10000))['errors'], 10000)
+
+    def test_cli(self):
+        p = subprocess.run([sys.executable, 'log_report.py', '--fail-on-error', '--json'],
+                           input='ERROR private message', capture_output=True, text=True)
+        self.assertEqual(p.returncode, 1)
+        self.assertNotIn('private', p.stdout)
+        self.assertEqual(json.loads(p.stdout)['errors'], 1)

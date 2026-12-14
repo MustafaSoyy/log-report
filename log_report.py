@@ -1,0 +1,59 @@
+"""Summarize application logs without exporting raw messages."""
+import argparse
+import json
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+LEVEL = re.compile(r'\b(DEBUG|INFO|NOTICE|WARN(?:ING)?|ERROR|CRITICAL|FATAL)\b', re.I)
+
+
+def summarize(lines):
+    counts = Counter()
+    total = 0
+    for line in lines:
+        if not line.strip():
+            continue
+        total += 1
+        if line.lstrip().startswith('{'):
+            try:
+                item = json.loads(line)
+                value = item.get('level') or item.get('severity')
+            except (ValueError, RecursionError):
+                value = None
+            match = LEVEL.fullmatch(str(value).strip())
+        else:
+            match = LEVEL.search(line)
+        level = match[1].upper() if match else 'UNKNOWN'
+        counts['WARNING' if level == 'WARN' else level] += 1
+    errors = sum(counts[key] for key in ('ERROR', 'CRITICAL', 'FATAL'))
+    return dict(records=total, levels=dict(sorted(counts.items())), errors=errors,
+                error_percent=round(100 * errors / total, 2) if total else 0)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('file', nargs='?', default='-', help='UTF-8 file or - for stdin')
+    parser.add_argument('--json', action='store_true')
+    parser.add_argument('--fail-on-error', action='store_true')
+    args = parser.parse_args()
+    try:
+        if args.file == '-':
+            data = summarize(sys.stdin)
+        else:
+            with Path(args.file).open(encoding='utf-8-sig', errors='replace') as stream:
+                data = summarize(stream)
+    except OSError as exc:
+        parser.error(str(exc))
+    if args.json:
+        print(json.dumps(data, indent=2))
+    else:
+        print(f"{data['records']} records | {data['errors']} error(s) ({data['error_percent']:.2f}%)")
+        for level, count in data['levels'].items():
+            print(f'{level:10} {count:7}')
+    return int(args.fail_on_error and data['errors'] > 0)
+
+
+if __name__ == '__main__':
+    sys.exit(main())
