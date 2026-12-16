@@ -12,7 +12,9 @@ LEVEL = re.compile(r'\b(DEBUG|INFO|NOTICE|WARN(?:ING)?|ERROR|CRITICAL|FATAL)\b',
 def summarize(lines):
     counts = Counter()
     total = 0
-    for line in lines:
+    for index, line in enumerate(lines):
+        if index == 0:
+            line = line.removeprefix('\ufeff')
         if not line.strip():
             continue
         total += 1
@@ -37,6 +39,8 @@ def main():
     parser.add_argument('file', nargs='?', default='-', help='UTF-8 file or - for stdin')
     parser.add_argument('--json', action='store_true')
     parser.add_argument('--fail-on-error', action='store_true')
+    parser.add_argument('--fail-on-unknown', action='store_true',
+                        help='exit 1 if any record lacks a recognized level')
     args = parser.parse_args()
     try:
         if args.file == '-':
@@ -52,7 +56,8 @@ def main():
         print(f"{data['records']} records | {data['errors']} error(s) ({data['error_percent']:.2f}%)")
         for level, count in data['levels'].items():
             print(f'{level:10} {count:7}')
-    return int(args.fail_on_error and data['errors'] > 0)
+    return int((args.fail_on_error and data['errors'] > 0) or
+               (args.fail_on_unknown and 'UNKNOWN' in data['levels']))
 
 
 if __name__ == '__main__':
