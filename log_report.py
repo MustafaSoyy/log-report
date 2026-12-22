@@ -4,6 +4,7 @@ import json
 import re
 import sys
 from collections import Counter
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 LEVEL = re.compile(r'\b(DEBUG|INFO|NOTICE|WARN(?:ING)?|ERROR|CRITICAL|FATAL)\b', re.I)
@@ -34,6 +35,16 @@ def summarize(lines):
                 error_percent=round(100 * errors / total, 2) if total else 0)
 
 
+def percent(value):
+    try:
+        threshold = Decimal(value)
+    except InvalidOperation:
+        raise argparse.ArgumentTypeError('expected a percentage from 0 to 100') from None
+    if not threshold.is_finite() or not 0 <= threshold <= 100:
+        raise argparse.ArgumentTypeError('expected a percentage from 0 to 100')
+    return threshold
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('file', nargs='?', default='-', help='UTF-8 file or - for stdin')
@@ -41,6 +52,8 @@ def main():
     parser.add_argument('--fail-on-error', action='store_true')
     parser.add_argument('--fail-on-unknown', action='store_true',
                         help='exit 1 if any record lacks a recognized level')
+    parser.add_argument('--max-error-percent', type=percent,
+                        help='exit 1 when the exact error rate exceeds this percentage')
     args = parser.parse_args()
     try:
         if args.file == '-':
@@ -56,7 +69,9 @@ def main():
         print(f"{data['records']} records | {data['errors']} error(s) ({data['error_percent']:.2f}%)")
         for level, count in data['levels'].items():
             print(f'{level:10} {count:7}')
-    return int((args.fail_on_error and data['errors'] > 0) or
+    over_limit = (args.max_error_percent is not None and data['records'] > 0 and
+                  Decimal(100 * data['errors']) > args.max_error_percent * data['records'])
+    return int(over_limit or (args.fail_on_error and data['errors'] > 0) or
                (args.fail_on_unknown and 'UNKNOWN' in data['levels']))
 
 
