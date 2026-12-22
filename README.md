@@ -10,7 +10,7 @@ python log_report.py --json sample.log
 python -m unittest -v
 ```
 
-The sample has four records, including one warning and one error (25%). Pass a path or pipe records on standard input. Use `--fail-on-error` to return exit status 1 when any ERROR, CRITICAL or FATAL record appears. Use `--fail-on-unknown` to catch unrecognized records, including malformed JSON objects. Combine the flags for a strict pipeline. The report is still printed before exit. File and argument errors return 2.
+The sample has four records, including one warning and one error (25%). Pass a path or pipe records on standard input. Use `--fail-on-error` to return exit status 1 when any ERROR, CRITICAL or FATAL record appears. Use `--fail-on-unknown` to catch unrecognized records, including malformed JSON objects. Combine the flags for a strict pipeline. Use `--max-error-percent 5` to fail a CI job when the error rate exceeds 5%, independently of the rounded percentage shown in the report. A rate equal to the threshold passes. The report is still printed before exit. File and argument errors return 2.
 
 ```sh
 printf '%s\n' '{"level":"INFO"}' 'unclassified' | python log_report.py --json --fail-on-unknown
