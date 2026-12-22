@@ -27,3 +27,13 @@ class LogTests(unittest.TestCase):
         self.assertEqual(p.returncode, 1)
         self.assertNotIn('private', p.stdout)
         self.assertEqual(json.loads(p.stdout)['errors'], 1)
+
+    def test_error_rate_quality_gate(self):
+        for threshold, expected in [('25', 0), ('24.99', 1), ('100', 0), ('NaN', 2), ('101', 2), ('-1', 2)]:
+            p = subprocess.run([sys.executable, 'log_report.py', '--max-error-percent', threshold],
+                               input='ERROR\nINFO\nINFO\nINFO\n', text=True, capture_output=True)
+            self.assertEqual(p.returncode, expected, threshold)
+        p = subprocess.run([sys.executable, 'log_report.py', '--max-error-percent', '33.33'],
+                           input='ERROR\nINFO\nINFO\n', text=True, capture_output=True)
+        self.assertEqual(p.returncode, 1)
+
