@@ -1,5 +1,7 @@
 """Summarize application logs without exporting raw messages."""
 import argparse
+import gzip
+import zlib
 import json
 import re
 import sys
@@ -56,7 +58,7 @@ def exceeds_error_limit(errors, records, threshold):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('file', nargs='?', default='-', help='UTF-8 file or - for stdin')
+    parser.add_argument('file', nargs='?', default='-', help='UTF-8 file, gzip archive (.gz) or - for stdin')
     parser.add_argument('--json', action='store_true')
     parser.add_argument('--fail-on-error', action='store_true')
     parser.add_argument('--fail-on-unknown', action='store_true',
@@ -68,9 +70,11 @@ def main():
         if args.file == '-':
             data = summarize(sys.stdin)
         else:
-            with Path(args.file).open(encoding='utf-8-sig', errors='replace') as stream:
+            path = Path(args.file)
+            opener = gzip.open if path.suffix.lower() == '.gz' else open
+            with opener(path, 'rt', encoding='utf-8-sig', errors='replace') as stream:
                 data = summarize(stream)
-    except OSError as exc:
+    except (OSError, EOFError, zlib.error) as exc:
         parser.error(str(exc))
     if args.json:
         print(json.dumps(data, indent=2))

@@ -17,6 +17,10 @@ printf '%s\n' '{"level":"INFO"}' 'unclassified' | python log_report.py --json --
 # Two records, one UNKNOWN, exit status 1
 ```
 
+## Archived logs
+
+Run `python log_report.py --json --max-error-percent 5 app.log.gz` to inspect a gzip archive directly. The CLI decompresses it as a stream. A damaged archive returns status 2 and produces no partial report.
+
 ## Counting rules
 
 - Blank lines are skipped. Each remaining line contributes to the denominator.

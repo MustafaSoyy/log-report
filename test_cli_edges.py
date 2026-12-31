@@ -1,3 +1,5 @@
+import gzip
+import json
 import subprocess
 import sys
 import tempfile
@@ -28,3 +30,19 @@ class ReportEdgeTests(unittest.TestCase):
                                capture_output=True, text=True)
         self.assertEqual(p.returncode, 2)
         self.assertNotIn('Traceback', p.stderr)
+
+    def test_gzip_stream_and_truncated_archive(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'app.log.gz'
+            archive = gzip.compress(b'INFO start\nERROR private\n')
+            command = [sys.executable, 'log_report.py', '--json', '--fail-on-error', str(path)]
+            path.write_bytes(archive)
+            result = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(json.loads(result.stdout)['error_percent'], 50)
+            self.assertNotIn('private', result.stdout)
+            path.write_bytes(archive[:-4])
+            result = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(result.stdout, '')
+            self.assertNotIn('Traceback', result.stderr)
