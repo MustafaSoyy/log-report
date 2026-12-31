@@ -37,3 +37,14 @@ class LogTests(unittest.TestCase):
                            input='ERROR\nINFO\nINFO\n', text=True, capture_output=True)
         self.assertEqual(p.returncode, 1)
 
+
+    def test_cli_compares_unrounded_thresholds(self):
+        for threshold, expected in [('24.9999999999999999999999999999', 1),
+                                    ('25.0000000000000000000000000001', 0),
+                                    ('1e-100000000', 1)]:
+            with self.subTest(threshold=threshold):
+                result = subprocess.run(
+                    [sys.executable, 'log_report.py', '--max-error-percent', threshold],
+                    input='ERROR\nINFO\nINFO\nINFO\n', capture_output=True, text=True, timeout=5
+                )
+                self.assertEqual(result.returncode, expected)

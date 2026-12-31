@@ -45,6 +45,15 @@ def percent(value):
     return threshold
 
 
+def exceeds_error_limit(errors, records, threshold):
+    if not errors:
+        return False
+    if threshold < 1 and threshold.adjusted() < -len(str(records)):
+        return True
+    numerator, denominator = threshold.as_integer_ratio()
+    return 100 * errors * denominator > numerator * records
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('file', nargs='?', default='-', help='UTF-8 file or - for stdin')
@@ -70,7 +79,7 @@ def main():
         for level, count in data['levels'].items():
             print(f'{level:10} {count:7}')
     over_limit = (args.max_error_percent is not None and data['records'] > 0 and
-                  Decimal(100 * data['errors']) > args.max_error_percent * data['records'])
+                  exceeds_error_limit(data['errors'], data['records'], args.max_error_percent))
     return int(over_limit or (args.fail_on_error and data['errors'] > 0) or
                (args.fail_on_unknown and 'UNKNOWN' in data['levels']))
 
